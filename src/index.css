@@ -1,0 +1,55 @@
+@import "tailwindcss";
+
+@theme {
+  --color-canvas: #F5F7FC;
+  --color-surface: #FFFFFF;
+  --color-surface-subtle: #F0F3FA;
+  --color-line: #E4E8F0;
+  --color-line-strong: #CDD5E3;
+  --color-ink: #22252A;
+  --color-muted: #5F6672;
+  --color-muted-soft: #7B8391;
+  --color-accent: #2F63D4;
+  --color-accent-bright: #467CEB;
+  --color-accent-hover: #2552B5;
+  --color-accent-soft: #EAF0FC;
+  --color-accent-border: #C5D6F7;
+  --font-display: "Nunito", "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    margin: 0;
+    background: linear-gradient(180deg, #FFFFFF 0%, #F5F7FC 420px, #F5F7FC 100%);
+    color: var(--color-ink);
+    min-height: 100vh;
+  }
+}
+
+.profile-card {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: 14px;
+  box-shadow: 0 2px 12px rgba(34, 37, 42, 0.04);
+}
+
+.progress-fill-reveal {
+  transform-origin: left center;
+  transition: transform 700ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progress-fill-reveal {
+    transition: none;
+  }
+}

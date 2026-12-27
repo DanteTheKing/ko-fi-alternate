@@ -1,0 +1,210 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedOwner() {
+      return isVerifiedUser() && request.auth.token.email == 'apwokaeliza@gmail.com';
+    }
+
+    function isValidPaystackUrl(url) {
+      return url is string &&
+        url.size() <= 500 &&
+        (url == '' || url.matches('^https://[a-zA-Z0-9][a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}(/.*)?$'));
+    }
+
+    function isValidCreatorProfile(data) {
+      return data.keys().hasAll([
+          'displayName',
+          'handle',
+          'bio',
+          'paystackUrl',
+          'goalAmount',
+          'currencySymbol',
+          'earlierSupportersCount',
+          'earlierSupportersTotal',
+          'ownerUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'displayName',
+          'handle',
+          'bio',
+          'paystackUrl',
+          'goalAmount',
+          'currencySymbol',
+          'earlierSupportersCount',
+          'earlierSupportersTotal',
+          'ownerUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.displayName is string &&
+        data.displayName.size() >= 1 &&
+        data.displayName.size() <= 60 &&
+        data.handle is string &&
+        data.handle.size() >= 1 &&
+        data.handle.size() <= 40 &&
+        data.handle.matches('^[a-zA-Z0-9._\\-]+$') &&
+        data.bio is string &&
+        data.bio.size() <= 280 &&
+        isValidPaystackUrl(data.paystackUrl) &&
+        data.goalAmount is number &&
+        data.goalAmount > 0 &&
+        data.goalAmount <= 1000000 &&
+        data.currencySymbol is string &&
+        data.currencySymbol.size() >= 1 &&
+        data.currencySymbol.size() <= 4 &&
+        data.earlierSupportersCount is number &&
+        data.earlierSupportersCount >= 0 &&
+        data.earlierSupportersCount <= 100000 &&
+        data.earlierSupportersTotal is number &&
+        data.earlierSupportersTotal >= 0 &&
+        data.earlierSupportersTotal <= 10000000 &&
+        data.ownerUid is string &&
+        data.ownerUid.size() >= 1 &&
+        data.ownerUid.size() <= 128 &&
+        data.ownerUid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSupporter(data) {
+      return data.keys().hasAll([
+          'name',
+          'isAnonymous',
+          'amount',
+          'note',
+          'dateLabel',
+          'sortOrder',
+          'ownerUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'name',
+          'isAnonymous',
+          'amount',
+          'note',
+          'dateLabel',
+          'sortOrder',
+          'ownerUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.name is string &&
+        data.name.size() >= 1 &&
+        data.name.size() <= 80 &&
+        data.isAnonymous is bool &&
+        data.amount is number &&
+        data.amount >= 0 &&
+        data.amount <= 1000000 &&
+        data.note is string &&
+        data.note.size() <= 240 &&
+        data.dateLabel is string &&
+        data.dateLabel.size() >= 1 &&
+        data.dateLabel.size() <= 40 &&
+        data.sortOrder is number &&
+        data.sortOrder >= 0 &&
+        data.sortOrder <= 9999999999999 &&
+        data.ownerUid is string &&
+        data.ownerUid.size() >= 1 &&
+        data.ownerUid.size() <= 128 &&
+        data.ownerUid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Public creator tipping page profile (zero PII stored here)
+    match /creatorPage/{profileId} {
+      allow get: if profileId == 'profile';
+      allow list: if false;
+
+      allow create: if isBootstrappedOwner() &&
+        profileId == 'profile' &&
+        isValidCreatorProfile(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isBootstrappedOwner() &&
+        profileId == 'profile' &&
+        isValidCreatorProfile(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'handle',
+          'bio',
+          'paystackUrl',
+          'goalAmount',
+          'currencySymbol',
+          'earlierSupportersCount',
+          'earlierSupportersTotal',
+          'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+
+    // Public paid supporters ledger (strictly owner-managed)
+    match /supporters/{supporterId} {
+      allow get: if isValidId(supporterId);
+      allow list: if resource.data.amount >= 0;
+
+      allow create: if isBootstrappedOwner() &&
+        isValidId(supporterId) &&
+        isValidSupporter(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isBootstrappedOwner() &&
+        isValidId(supporterId) &&
+        isValidSupporter(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name',
+          'isAnonymous',
+          'amount',
+          'note',
+          'dateLabel',
+          'sortOrder',
+          'updatedAt'
+        ]);
+
+      allow delete: if isBootstrappedOwner() &&
+        isValidId(supporterId) &&
+        existing().ownerUid == request.auth.uid;
+    }
+  }
+}

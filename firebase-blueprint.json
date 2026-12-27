@@ -1,0 +1,164 @@
+{
+  "entities": {
+    "CreatorProfile": {
+      "title": "CreatorProfile",
+      "description": "Public configuration for Daniel's minimalist creator tipping page and owner ownership anchor.",
+      "type": "object",
+      "properties": {
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Public creator display name."
+        },
+        "handle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9._\\-]+$",
+          "description": "Public creator handle without URL prefix."
+        },
+        "bio": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 280,
+          "description": "Short welcoming note shown in the hero section."
+        },
+        "paystackUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500,
+          "pattern": "^(|https://[a-zA-Z0-9][a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}(/.*)?)$",
+          "description": "Validated HTTPS Paystack payment link URL or empty string before configuration."
+        },
+        "goalAmount": {
+          "type": "number",
+          "description": "Positive numeric funding goal target."
+        },
+        "currencySymbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4,
+          "description": "Currency symbol displayed with amounts (default $)."
+        },
+        "earlierSupportersCount": {
+          "type": "number",
+          "description": "Number of grouped earlier supporters prior to individual entries."
+        },
+        "earlierSupportersTotal": {
+          "type": "number",
+          "description": "Total amount contributed by grouped earlier supporters."
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the creator who owns this page."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile document was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest update."
+        }
+      },
+      "required": [
+        "displayName",
+        "handle",
+        "bio",
+        "paystackUrl",
+        "goalAmount",
+        "currencySymbol",
+        "earlierSupportersCount",
+        "earlierSupportersTotal",
+        "ownerUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Supporter": {
+      "title": "Supporter",
+      "description": "A single confirmed paid tip entry shown in the public supporters ledger.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Public display name for the supporter (or 'Supporter' when anonymous)."
+        },
+        "isAnonymous": {
+          "type": "boolean",
+          "description": "Whether the supporter chose to remain unnamed."
+        },
+        "amount": {
+          "type": "number",
+          "description": "Numeric tip amount (0 when the exact amount has not been entered yet)."
+        },
+        "note": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 240,
+          "description": "Optional short message left by the supporter."
+        },
+        "dateLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Concise human-readable date label such as 'Today' or 'Dec 26'."
+        },
+        "sortOrder": {
+          "type": "number",
+          "description": "Epoch millisecond sort key so newest tips appear first."
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the creator who logged this tip."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the supporter entry was recorded."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the supporter entry was last updated."
+        }
+      },
+      "required": [
+        "name",
+        "isAnonymous",
+        "amount",
+        "note",
+        "dateLabel",
+        "sortOrder",
+        "ownerUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/creatorPage/{profileId}": {
+      "schema": {
+        "$ref": "#/entities/CreatorProfile"
+      },
+      "description": "Single public creator page configuration document at /creatorPage/profile with no PII."
+    },
+    "/supporters/{supporterId}": {
+      "schema": {
+        "$ref": "#/entities/Supporter"
+      },
+      "description": "Public collection of confirmed paid supporter entries; strictly owner-writable."
+    }
+  }
+}

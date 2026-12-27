@@ -1,0 +1,6 @@
+{
+  "name": "Daniel — Creator Tip Jar",
+  "description": "A minimalist cream creator tipping page for Daniel with Paystack link, $1,000 goal progress, reconciled $270 paid supporters ledger, and private owner studio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
