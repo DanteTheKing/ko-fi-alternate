@@ -13,6 +13,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { OwnerStudioDrawer } from './components/OwnerStudioDrawer';
 import { PaystackNoticeModal } from './components/PaystackNoticeModal';
 import { SupportersLedger } from './components/SupportersLedger';
+import { WelcomeNoteModal } from './components/WelcomeNoteModal';
 import {
   COVER_BANNER_URL,
   CREATOR_TAGS,
@@ -23,6 +24,7 @@ import {
   PROFILE_AVATAR_URL,
 } from './lib/constants';
 import { auth, completeRedirectSignIn } from './lib/firebase';
+import { formatKes, useUsdToKesRate } from './lib/exchangeRate';
 import { fetchTipJarData } from './lib/tipJarService';
 import type { CreatorProfileData, SupporterEntry, SupporterFilter, ToastMessage } from './types';
 
@@ -38,6 +40,14 @@ function TipJarPage() {
 
   const [ownerOpen, setOwnerOpen] = useState(false);
   const [paystackNoticeOpen, setPaystackNoticeOpen] = useState(false);
+  const [welcomeOpen, setWelcomeOpen] = useState(() => {
+    try {
+      if (window.location.hash === '#owner') return false;
+      return window.localStorage.getItem('daniel_welcome_note_seen_v1') !== '1';
+    } catch {
+      return true;
+    }
+  });
   const [copied, setCopied] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
@@ -45,6 +55,7 @@ function TipJarPage() {
   const [avatarFailed, setAvatarFailed] = useState(false);
   const [progressMounted, setProgressMounted] = useState(false);
   const [aboutExpandedMobile, setAboutExpandedMobile] = useState(false);
+  const kesRate = useUsdToKesRate();
 
   const [showCompactHeader, setShowCompactHeader] = useState(false);
   const [showMobileTipBar, setShowMobileTipBar] = useState(false);
@@ -70,6 +81,15 @@ function TipJarPage() {
     setOwnerOpen(false);
     if (window.location.hash === '#owner') {
       window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+    }
+  }, []);
+
+  const dismissWelcomeNote = useCallback(() => {
+    setWelcomeOpen(false);
+    try {
+      window.localStorage.setItem('daniel_welcome_note_seen_v1', '1');
+    } catch {
+      // Ignore storage errors in restricted browsing modes
     }
   }, []);
 
@@ -293,7 +313,7 @@ function TipJarPage() {
     </div>
   );
 
-  const mobileBarActive = showMobileTipBar && !ownerOpen && !paystackNoticeOpen;
+  const mobileBarActive = showMobileTipBar && !ownerOpen && !paystackNoticeOpen && !welcomeOpen;
 
   return (
     <div id="top" className="min-h-[100dvh] flex flex-col">
@@ -537,8 +557,9 @@ function TipJarPage() {
                   <ArrowUpRight className="w-4 h-4" />
                 </button>
 
-                <p className="mt-2.5 text-center text-[12px] text-muted">
-                  Opens Paystack checkout in a new tab.
+                <p className="mt-2.5 text-center text-[12px] text-muted tabular-nums">
+                  Opens Paystack checkout in a new tab
+                  {kesRate.rate !== null ? ` · $1 ≈ ${formatKes(kesRate.rate, 2)} KES` : ''}.
                 </p>
               </section>
 
@@ -613,7 +634,7 @@ function TipJarPage() {
       </div>
 
       {/* Subtle Scroll-to-Top Button */}
-      {showBackToTop && !ownerOpen && !paystackNoticeOpen && (
+      {showBackToTop && !ownerOpen && !paystackNoticeOpen && !welcomeOpen && (
         <button
           type="button"
           onClick={handleScrollTop}
@@ -645,6 +666,12 @@ function TipJarPage() {
         open={paystackNoticeOpen}
         displayName={profile.displayName}
         onClose={() => setPaystackNoticeOpen(false)}
+      />
+
+      <WelcomeNoteModal
+        open={welcomeOpen}
+        onClose={dismissWelcomeNote}
+        kesRate={kesRate}
       />
 
       {toast && (
