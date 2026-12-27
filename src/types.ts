@@ -23,7 +23,7 @@ export interface SupporterEntry {
   isCloudBacked?: boolean;
 }
 
-export type SupporterFilter = 'all' | 'notes';
+export type SupporterFilter = 'all' | 'notes' | 'amounts';
 
 export interface ToastMessage {
   id: string;

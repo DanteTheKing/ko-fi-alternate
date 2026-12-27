@@ -1,4 +1,5 @@
-import { Coffee } from 'lucide-react';
+import { ChevronDown, ChevronUp, Coffee, Search, X } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { formatMoney } from '../lib/constants';
 import type { SupporterEntry, SupporterFilter } from '../types';
 
@@ -13,6 +14,8 @@ interface SupportersLedgerProps {
   currencySymbol: string;
   loading: boolean;
 }
+
+const INITIAL_VISIBLE_COUNT = 6;
 
 const AVATAR_TONES = [
   'bg-[#EAF0FC] text-[#2F63D4]',
@@ -47,37 +50,128 @@ export function SupportersLedger({
   currencySymbol,
   loading,
 }: SupportersLedgerProps) {
-  const visibleSupporters =
-    filter === 'notes'
-      ? supporters.filter((entry) => entry.note.trim().length > 0)
-      : supporters;
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [expanded, setExpanded] = useState(false);
+
+  const noteCount = useMemo(
+    () => supporters.filter((entry) => entry.note.trim().length > 0).length,
+    [supporters]
+  );
+
+  const amountCount = useMemo(
+    () => supporters.filter((entry) => entry.amount > 0).length,
+    [supporters]
+  );
+
+  const unlistedCount = useMemo(
+    () => supporters.filter((entry) => entry.amount === 0).length,
+    [supporters]
+  );
+
+  const filteredSupporters = useMemo(() => {
+    const normalizedQuery = searchQuery.trim().toLowerCase();
+    return supporters.filter((entry) => {
+      if (filter === 'notes' && entry.note.trim().length === 0) return false;
+      if (filter === 'amounts' && entry.amount <= 0) return false;
+      if (!normalizedQuery) return true;
+      const displayName = (entry.isAnonymous ? 'Supporter' : entry.name).toLowerCase();
+      const note = entry.note.toLowerCase();
+      const date = entry.dateLabel.toLowerCase();
+      return (
+        displayName.includes(normalizedQuery) ||
+        note.includes(normalizedQuery) ||
+        date.includes(normalizedQuery)
+      );
+    });
+  }, [supporters, filter, searchQuery]);
+
+  const shouldCollapse =
+    filter === 'all' &&
+    searchQuery.trim() === '' &&
+    !expanded &&
+    filteredSupporters.length > INITIAL_VISIBLE_COUNT;
+
+  const visibleSupporters = shouldCollapse
+    ? filteredSupporters.slice(0, INITIAL_VISIBLE_COUNT)
+    : filteredSupporters;
 
   const hasGroupedRow = earlierCount > 0 || earlierTotal > 0;
-  const noteCount = supporters.filter((entry) => entry.note.trim().length > 0).length;
-  const unlistedCount = supporters.filter((entry) => entry.amount === 0).length;
+  const hiddenCount = filteredSupporters.length - visibleSupporters.length;
+
+  const handleClearSearch = () => {
+    setSearchQuery('');
+    setSearchOpen(false);
+  };
 
   return (
     <section
       id="supporters"
-      className="profile-card p-5 sm:p-6 scroll-mt-20"
+      className="profile-card p-4 sm:p-6 scroll-mt-20"
       aria-labelledby="supporters-heading"
     >
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-line">
-        <div>
-          <h2
-            id="supporters-heading"
-            className="font-display text-[18px] font-bold tracking-tight text-ink"
+      <div className="space-y-3 pb-4 border-b border-line">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2
+              id="supporters-heading"
+              className="font-display text-[18px] font-bold tracking-tight text-ink"
+            >
+              Supporters
+            </h2>
+            <p className="text-[13px] text-muted mt-0.5 tabular-nums">
+              {totalSupporters} {totalSupporters === 1 ? 'supporter' : 'supporters'} ·{' '}
+              {formatMoney(totalRaised, currencySymbol)} raised
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (searchOpen) {
+                handleClearSearch();
+              } else {
+                setSearchOpen(true);
+              }
+            }}
+            aria-label={searchOpen ? 'Close search' : 'Search supporters'}
+            aria-expanded={searchOpen}
+            className="w-10 h-10 -mr-1 rounded-full flex items-center justify-center text-muted hover:text-ink hover:bg-surface-subtle transition-colors shrink-0 cursor-pointer"
           >
-            Supporters
-          </h2>
-          <p className="text-[13px] text-muted mt-0.5 tabular-nums">
-            {totalSupporters} {totalSupporters === 1 ? 'supporter' : 'supporters'} ·{' '}
-            {formatMoney(totalRaised, currencySymbol)} raised
-          </p>
+            {searchOpen ? <X className="w-4 h-4" /> : <Search className="w-4 h-4" />}
+          </button>
         </div>
 
+        {searchOpen && (
+          <div className="relative">
+            <Search
+              className="w-4 h-4 text-muted-soft absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              autoFocus
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              placeholder="Search name or message…"
+              aria-label="Search supporters by name or message"
+              className="w-full h-11 pl-10 pr-10 text-[16px] sm:text-sm bg-surface-subtle border border-line rounded-full text-ink placeholder:text-muted-soft focus:outline-none focus:bg-surface focus:border-accent"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Clear search"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-muted hover:text-ink absolute right-1.5 top-1/2 -translate-y-1/2 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        )}
+
         <div
-          className="inline-flex items-center p-1 bg-surface-subtle rounded-full self-start sm:self-auto"
+          className="flex items-center gap-1.5 overflow-x-auto no-scrollbar -mx-1 px-1 py-0.5"
           role="tablist"
           aria-label="Filter supporters"
         >
@@ -86,10 +180,10 @@ export function SupportersLedger({
             role="tab"
             aria-selected={filter === 'all'}
             onClick={() => onFilterChange('all')}
-            className={`px-3.5 py-1.5 text-xs font-semibold rounded-full transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+            className={`px-3.5 min-h-[36px] text-xs font-semibold rounded-full transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
               filter === 'all'
-                ? 'bg-surface text-accent shadow-xs'
-                : 'text-muted hover:text-ink'
+                ? 'bg-accent text-white shadow-xs'
+                : 'bg-surface-subtle text-muted hover:text-ink'
             }`}
           >
             All ({supporters.length})
@@ -99,13 +193,26 @@ export function SupportersLedger({
             role="tab"
             aria-selected={filter === 'notes'}
             onClick={() => onFilterChange('notes')}
-            className={`px-3.5 py-1.5 text-xs font-semibold rounded-full transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+            className={`px-3.5 min-h-[36px] text-xs font-semibold rounded-full transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
               filter === 'notes'
-                ? 'bg-surface text-accent shadow-xs'
-                : 'text-muted hover:text-ink'
+                ? 'bg-accent text-white shadow-xs'
+                : 'bg-surface-subtle text-muted hover:text-ink'
             }`}
           >
             With notes ({noteCount})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={filter === 'amounts'}
+            onClick={() => onFilterChange('amounts')}
+            className={`px-3.5 min-h-[36px] text-xs font-semibold rounded-full transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+              filter === 'amounts'
+                ? 'bg-accent text-white shadow-xs'
+                : 'bg-surface-subtle text-muted hover:text-ink'
+            }`}
+          >
+            Amounts ({amountCount})
           </button>
         </div>
       </div>
@@ -117,7 +224,7 @@ export function SupportersLedger({
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-full bg-surface-subtle shrink-0" />
                 <div className="space-y-2">
-                  <div className="h-3.5 w-40 bg-surface-subtle rounded" />
+                  <div className="h-3.5 w-36 bg-surface-subtle rounded" />
                   <div className="h-3 w-20 bg-surface-subtle rounded" />
                 </div>
               </div>
@@ -132,10 +239,10 @@ export function SupportersLedger({
               {visibleSupporters.map((entry) => {
                 const displayName = entry.isAnonymous ? 'Supporter' : entry.name;
                 return (
-                  <li key={entry.id} className="py-4 flex items-start justify-between gap-4">
+                  <li key={entry.id} className="py-3.5 sm:py-4 flex items-start justify-between gap-3">
                     <div className="flex items-start gap-3 min-w-0">
                       <div
-                        className={`w-10 h-10 rounded-full flex items-center justify-center font-display font-bold text-sm shrink-0 mt-0.5 ${getAvatarTone(
+                        className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center font-display font-bold text-sm shrink-0 mt-0.5 ${getAvatarTone(
                           entry.name,
                           entry.isAnonymous
                         )}`}
@@ -145,14 +252,14 @@ export function SupportersLedger({
                       </div>
 
                       <div className="min-w-0">
-                        <p className="text-[14.5px] leading-snug text-ink">
+                        <p className="text-[14.5px] leading-snug text-ink break-words">
                           <span className="font-bold">{displayName}</span>{' '}
                           <span className="text-muted">bought a coffee</span>
                         </p>
                         <p className="text-xs text-muted-soft mt-0.5">{entry.dateLabel}</p>
 
                         {entry.note.trim().length > 0 && (
-                          <div className="mt-2.5 px-3.5 py-2.5 rounded-[10px] bg-accent-soft/75 border border-accent-border/70 text-[14px] leading-relaxed text-ink">
+                          <div className="mt-2 px-3.5 py-2.5 rounded-[10px] bg-accent-soft/75 border border-accent-border/70 text-[14px] leading-relaxed text-ink break-words">
                             {entry.note.trim()}
                           </div>
                         )}
@@ -180,23 +287,50 @@ export function SupportersLedger({
           ) : (
             <div className="py-10 text-center">
               <p className="text-sm text-muted mb-3">
-                No supporters with written notes match this filter yet.
+                {searchQuery.trim()
+                  ? `No supporters match “${searchQuery.trim()}”.`
+                  : 'No supporters match this filter yet.'}
               </p>
               <button
                 type="button"
-                onClick={() => onFilterChange('all')}
-                className="text-sm font-semibold text-accent hover:text-accent-hover underline underline-offset-4 cursor-pointer"
+                onClick={() => {
+                  onFilterChange('all');
+                  setSearchQuery('');
+                }}
+                className="text-sm font-semibold text-accent hover:text-accent-hover underline underline-offset-4 cursor-pointer min-h-[40px]"
               >
                 Show all supporters
               </button>
             </div>
           )}
 
-          {filter === 'all' && hasGroupedRow && (
-            <div className="py-4 border-t border-line flex items-center justify-between gap-4">
+          {filter === 'all' && searchQuery.trim() === '' && filteredSupporters.length > INITIAL_VISIBLE_COUNT && (
+            <div className="pt-2 pb-3 border-t border-line">
+              <button
+                type="button"
+                onClick={() => setExpanded((prev) => !prev)}
+                className="w-full min-h-[44px] rounded-[10px] bg-surface-subtle hover:bg-accent-soft text-accent text-[13.5px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+              >
+                {expanded ? (
+                  <>
+                    Show fewer
+                    <ChevronUp className="w-4 h-4" />
+                  </>
+                ) : (
+                  <>
+                    Show all {filteredSupporters.length} supporters ({hiddenCount} more)
+                    <ChevronDown className="w-4 h-4" />
+                  </>
+                )}
+              </button>
+            </div>
+          )}
+
+          {filter === 'all' && searchQuery.trim() === '' && hasGroupedRow && (
+            <div className="py-3.5 sm:py-4 border-t border-line flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 <div
-                  className="w-10 h-10 rounded-full bg-surface-subtle text-muted flex items-center justify-center shrink-0"
+                  className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-surface-subtle text-muted flex items-center justify-center shrink-0"
                   aria-hidden="true"
                 >
                   <Coffee className="w-4 h-4" />
@@ -223,7 +357,7 @@ export function SupportersLedger({
               <p className="text-sm font-bold text-ink">Total raised</p>
               <p className="text-xs text-muted tabular-nums mt-0.5">
                 {totalSupporters} {totalSupporters === 1 ? 'supporter' : 'supporters'}
-                {filter === 'notes' ? ' across all tips' : ''}
+                {filter !== 'all' || searchQuery.trim() ? ' across all tips' : ''}
               </p>
             </div>
             <p className="font-display text-2xl font-extrabold tracking-tight text-accent tabular-nums">

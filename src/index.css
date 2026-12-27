@@ -26,13 +26,25 @@
     scroll-behavior: smooth;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    -webkit-text-size-adjust: 100%;
+    overflow-x: clip;
   }
 
   body {
     margin: 0;
     background: linear-gradient(180deg, #FFFFFF 0%, #F5F7FC 420px, #F5F7FC 100%);
     color: var(--color-ink);
-    min-height: 100vh;
+    min-height: 100dvh;
+    overflow-x: clip;
+    overscroll-behavior-y: none;
+  }
+
+  button,
+  a,
+  input,
+  textarea {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
   }
 }
 
@@ -48,8 +60,25 @@
   transition: transform 700ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+.mobile-sticky-bar {
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .progress-fill-reveal {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .progress-fill-reveal,
+  .mobile-sticky-bar {
     transition: none;
   }
 }

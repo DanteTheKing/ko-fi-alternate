@@ -13,7 +13,7 @@ import {
   MAX_SUPPORTER_NAME,
   OWNER_EMAIL,
 } from '../lib/constants';
-import { signInWithGoogle, signOutOwner } from '../lib/firebase';
+import { signInWithGoogle, signInWithGoogleRedirect, signOutOwner } from '../lib/firebase';
 import {
   createSupporterEntry,
   deleteSupporterEntry,
@@ -91,17 +91,38 @@ export function OwnerStudioDrawer({
       } else if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
         setInlineError('Verification window was closed before completing.');
       } else if (code === 'auth/unauthorized-domain') {
-        setInlineError('This preview domain is not yet authorized in Firebase Authentication settings.');
+        setInlineError(
+          `Add "${window.location.hostname}" to Authorized domains in Firebase Console → Authentication → Settings.`
+        );
       } else if (code === 'auth/operation-not-allowed') {
         setInlineError('Google sign-in provider is disabled in your Firebase project settings.');
       } else {
         setInlineError(
           code
-            ? `Could not verify owner (${code}). Try opening the app in its own browser tab.`
-            : 'Could not verify owner right now. Try opening the app in its own browser tab.'
+            ? `Could not verify owner (${code}). Try the full-page sign-in option below.`
+            : 'Could not verify owner right now. Try the full-page sign-in option below.'
         );
       }
     } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  const handleRedirectVerify = useCallback(async () => {
+    setInlineError('');
+    setBusy(true);
+    try {
+      await signInWithGoogleRedirect();
+    } catch (error) {
+      const code =
+        typeof error === 'object' && error !== null && 'code' in error
+          ? String((error as { code?: unknown }).code)
+          : '';
+      setInlineError(
+        code
+          ? `Could not start full-page sign-in (${code}).`
+          : 'Could not start full-page sign-in right now.'
+      );
       setBusy(false);
     }
   }, []);
@@ -299,17 +320,20 @@ export function OwnerStudioDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-ink/35 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-end sm:items-stretch sm:justify-end bg-ink/40 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="owner-studio-title"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg h-full bg-surface border-l border-line flex flex-col shadow-2xl"
+        className="w-full sm:max-w-lg max-h-[92dvh] sm:max-h-none sm:h-full bg-surface rounded-t-[20px] sm:rounded-none border-t sm:border-t-0 sm:border-l border-line flex flex-col shadow-2xl overflow-hidden"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="px-6 py-5 border-b border-line flex items-center justify-between gap-4 shrink-0">
+        <div className="sm:hidden pt-2.5 pb-1 flex justify-center shrink-0" aria-hidden="true">
+          <span className="w-10 h-1 rounded-full bg-line-strong" />
+        </div>
+        <div className="px-5 sm:px-6 py-4 sm:py-5 border-b border-line flex items-center justify-between gap-4 shrink-0">
           <div>
             <h2
               id="owner-studio-title"
@@ -325,13 +349,13 @@ export function OwnerStudioDrawer({
             type="button"
             onClick={onClose}
             aria-label="Close creator panel"
-            className="p-2 -mr-2 text-muted hover:text-ink transition-colors rounded-full hover:bg-surface-subtle cursor-pointer"
+            className="w-10 h-10 -mr-1.5 text-muted hover:text-ink transition-colors rounded-full hover:bg-surface-subtle flex items-center justify-center cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-6 py-6">
+        <div className="flex-1 overflow-y-auto overscroll-contain px-5 sm:px-6 py-5 sm:py-6">
           {!authReady ? (
             <p className="text-sm text-muted py-10 text-center">Checking session…</p>
           ) : !user ? (
@@ -347,18 +371,26 @@ export function OwnerStudioDrawer({
                   {inlineError}
                 </p>
               )}
-              <div className="pt-2">
+              <div className="pt-2 flex flex-col items-center gap-3">
                 <button
                   type="button"
                   disabled={busy}
                   onClick={() => void handleOwnerVerify()}
-                  className="px-6 py-2.5 text-sm font-semibold bg-accent text-white rounded-full hover:bg-accent-hover transition-colors disabled:opacity-60 cursor-pointer"
+                  className="px-6 py-2.5 min-h-[44px] text-sm font-semibold bg-accent text-white rounded-full hover:bg-accent-hover transition-colors disabled:opacity-60 cursor-pointer"
                 >
                   {busy ? 'Waiting for browser…' : 'Confirm owner account'}
                 </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void handleRedirectVerify()}
+                  className="text-xs font-semibold text-accent hover:text-accent-hover underline underline-offset-4 disabled:opacity-60 cursor-pointer min-h-[36px]"
+                >
+                  Use full-page sign-in instead (best on phones)
+                </button>
               </div>
               <p className="text-[11px] text-muted-soft leading-relaxed">
-                Tip: If you are viewing inside an embedded preview frame, open the app directly in its own tab if your browser blocks the popup.
+                Tip: If you are viewing inside an embedded preview frame, open the app directly in its own tab before confirming.
               </p>
             </div>
           ) : !isVerifiedOwner ? (
@@ -494,7 +526,7 @@ export function OwnerStudioDrawer({
                             value={supName}
                             onChange={(event) => setSupName(event.target.value)}
                             placeholder="e.g. Maya"
-                            className="w-full px-3 py-2 text-sm bg-surface border border-line-strong rounded-[10px] text-ink placeholder:text-muted-soft focus:outline-none focus:border-accent"
+                            className="w-full px-3 py-2 text-[16px] sm:text-sm bg-surface border border-line-strong rounded-[10px] text-ink placeholder:text-muted-soft focus:outline-none focus:border-accent"
                           />
                         </div>
                       )}
@@ -511,7 +543,7 @@ export function OwnerStudioDrawer({
                           value={supAmount}
                           onChange={(event) => setSupAmount(event.target.value)}
                           placeholder="0 (if unlisted)"
-                          className="w-full px-3 py-2 text-sm bg-surface border border-line-strong rounded-[10px] text-ink tabular-nums placeholder:text-muted-soft focus:outline-none focus:border-accent"
+                          className="w-full px-3 py-2 text-[16px] sm:text-sm bg-surface border border-line-strong rounded-[10px] text-ink tabular-nums placeholder:text-muted-soft focus:outline-none focus:border-accent"
                         />
                       </div>
 
@@ -527,7 +559,7 @@ export function OwnerStudioDrawer({
                           value={supDateLabel}
                           onChange={(event) => setSupDateLabel(event.target.value)}
                           placeholder="Today"
-                          className="w-full px-3 py-2 text-sm bg-surface border border-line-strong rounded-[10px] text-ink placeholder:text-muted-soft focus:outline-none focus:border-accent"
+                          className="w-full px-3 py-2 text-[16px] sm:text-sm bg-surface border border-line-strong rounded-[10px] text-ink placeholder:text-muted-soft focus:outline-none focus:border-accent"
                         />
                       </div>
                     </div>
@@ -543,7 +575,7 @@ export function OwnerStudioDrawer({
                         value={supNote}
                         onChange={(event) => setSupNote(event.target.value)}
                         placeholder="Short note left with the tip"
-                        className="w-full px-3 py-2 text-sm bg-surface border border-line-strong rounded-[10px] text-ink placeholder:text-muted-soft focus:outline-none focus:border-accent resize-none"
+                        className="w-full px-3 py-2 text-[16px] sm:text-sm bg-surface border border-line-strong rounded-[10px] text-ink placeholder:text-muted-soft focus:outline-none focus:border-accent resize-none"
                       />
                     </div>
 
@@ -648,7 +680,7 @@ export function OwnerStudioDrawer({
                       value={paystackUrl}
                       onChange={(event) => setPaystackUrl(event.target.value)}
                       placeholder="https://paystack.shop/pay/your-link"
-                      className="w-full px-3 py-2 text-sm bg-surface border border-line-strong rounded-[10px] text-ink placeholder:text-muted-soft focus:outline-none focus:border-accent"
+                      className="w-full px-3 py-2 text-[16px] sm:text-sm bg-surface border border-line-strong rounded-[10px] text-ink placeholder:text-muted-soft focus:outline-none focus:border-accent"
                     />
                     <p className="mt-1 text-[11px] text-muted-soft">
                       Must start with https://. Opens in a new tab when supporters click Tip.
@@ -668,7 +700,7 @@ export function OwnerStudioDrawer({
                         required
                         value={goalAmount}
                         onChange={(event) => setGoalAmount(event.target.value)}
-                        className="w-full px-3 py-2 text-sm bg-surface border border-line-strong rounded-[10px] text-ink tabular-nums focus:outline-none focus:border-accent"
+                        className="w-full px-3 py-2 text-[16px] sm:text-sm bg-surface border border-line-strong rounded-[10px] text-ink tabular-nums focus:outline-none focus:border-accent"
                       />
                     </div>
                     <div>
@@ -683,7 +715,7 @@ export function OwnerStudioDrawer({
                         value={currencySymbol}
                         onChange={(event) => setCurrencySymbol(event.target.value)}
                         placeholder="$"
-                        className="w-full px-3 py-2 text-sm bg-surface border border-line-strong rounded-[10px] text-ink focus:outline-none focus:border-accent"
+                        className="w-full px-3 py-2 text-[16px] sm:text-sm bg-surface border border-line-strong rounded-[10px] text-ink focus:outline-none focus:border-accent"
                       />
                     </div>
                   </div>
@@ -700,7 +732,7 @@ export function OwnerStudioDrawer({
                         maxLength={MAX_DISPLAY_NAME}
                         value={displayName}
                         onChange={(event) => setDisplayName(event.target.value)}
-                        className="w-full px-3 py-2 text-sm bg-surface border border-line-strong rounded-[10px] text-ink focus:outline-none focus:border-accent"
+                        className="w-full px-3 py-2 text-[16px] sm:text-sm bg-surface border border-line-strong rounded-[10px] text-ink focus:outline-none focus:border-accent"
                       />
                     </div>
                     <div>
@@ -714,7 +746,7 @@ export function OwnerStudioDrawer({
                         maxLength={MAX_HANDLE}
                         value={handle}
                         onChange={(event) => setHandle(event.target.value)}
-                        className="w-full px-3 py-2 text-sm bg-surface border border-line-strong rounded-[10px] text-ink focus:outline-none focus:border-accent"
+                        className="w-full px-3 py-2 text-[16px] sm:text-sm bg-surface border border-line-strong rounded-[10px] text-ink focus:outline-none focus:border-accent"
                       />
                     </div>
                   </div>
@@ -729,7 +761,7 @@ export function OwnerStudioDrawer({
                       maxLength={MAX_BIO}
                       value={bio}
                       onChange={(event) => setBio(event.target.value)}
-                      className="w-full px-3 py-2 text-sm bg-surface border border-line-strong rounded-[10px] text-ink focus:outline-none focus:border-accent resize-none"
+                      className="w-full px-3 py-2 text-[16px] sm:text-sm bg-surface border border-line-strong rounded-[10px] text-ink focus:outline-none focus:border-accent resize-none"
                     />
                   </div>
 
@@ -746,7 +778,7 @@ export function OwnerStudioDrawer({
                         required
                         value={earlierCount}
                         onChange={(event) => setEarlierCount(event.target.value)}
-                        className="w-full px-3 py-2 text-sm bg-surface border border-line-strong rounded-[10px] text-ink tabular-nums focus:outline-none focus:border-accent"
+                        className="w-full px-3 py-2 text-[16px] sm:text-sm bg-surface border border-line-strong rounded-[10px] text-ink tabular-nums focus:outline-none focus:border-accent"
                       />
                     </div>
                     <div>
@@ -761,7 +793,7 @@ export function OwnerStudioDrawer({
                         required
                         value={earlierTotal}
                         onChange={(event) => setEarlierTotal(event.target.value)}
-                        className="w-full px-3 py-2 text-sm bg-surface border border-line-strong rounded-[10px] text-ink tabular-nums focus:outline-none focus:border-accent"
+                        className="w-full px-3 py-2 text-[16px] sm:text-sm bg-surface border border-line-strong rounded-[10px] text-ink tabular-nums focus:outline-none focus:border-accent"
                       />
                     </div>
                   </div>
@@ -780,7 +812,7 @@ export function OwnerStudioDrawer({
         </div>
 
         {user && (
-          <div className="px-6 py-4 border-t border-line flex items-center justify-between gap-4 shrink-0 bg-surface">
+          <div className="px-5 sm:px-6 pt-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] border-t border-line flex items-center justify-between gap-4 shrink-0 bg-surface">
             <span className="text-xs text-muted truncate">{user.email}</span>
             <button
               type="button"
