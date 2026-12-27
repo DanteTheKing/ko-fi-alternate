@@ -186,7 +186,7 @@ export function SupportersLedger({
                 : 'bg-surface-subtle text-muted hover:text-ink'
             }`}
           >
-            All ({supporters.length})
+            All ({totalSupporters})
           </button>
           <button
             type="button"
@@ -338,7 +338,7 @@ export function SupportersLedger({
                   </>
                 ) : (
                   <>
-                    Show all {filteredSupporters.length} supporters ({hiddenCount} more)
+                    Show all listed supporters ({hiddenCount} more)
                     <ChevronDown className="w-4 h-4" />
                   </>
                 )}

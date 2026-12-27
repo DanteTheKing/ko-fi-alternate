@@ -32,7 +32,7 @@ function TipJarPage() {
   const [profile, setProfile] = useState<CreatorProfileData>(INITIAL_PROFILE);
   const [hasCloudProfile, setHasCloudProfile] = useState(false);
   const [supporters, setSupporters] = useState<SupporterEntry[]>(INITIAL_SUPPORTERS);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [filter, setFilter] = useState<SupporterFilter>('all');
 
   const [user, setUser] = useState<User | null>(null);
@@ -559,7 +559,15 @@ function TipJarPage() {
 
                 <p className="mt-2.5 text-center text-[12px] text-muted tabular-nums">
                   Opens Paystack checkout in a new tab
-                  {kesRate.rate !== null ? ` · $1 ≈ ${formatKes(kesRate.rate, 2)} KES` : ''}.
+                  {kesRate.rate !== null ? (
+                    <>
+                      {' · '}
+                      <span className="whitespace-nowrap">
+                        $1 ≈ {formatKes(kesRate.rate, 2)} KES
+                      </span>
+                    </>
+                  ) : null}
+                  .
                 </p>
               </section>
 

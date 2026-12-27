@@ -46,11 +46,13 @@ export function WelcomeNoteModal({ open, onClose, kesRate }: WelcomeNoteModalPro
 
         <p className="text-[14.5px] leading-[1.65] text-ink/85 mb-6 tabular-nums">
           You will see KES when you visit, which is my country’s conversion rate, so keep in mind that{' '}
-          {rate !== null
-            ? `$1 = ${formatKes(rate, 2)} KES`
-            : loading
-              ? 'the live KES rate is loading'
-              : 'the current USD to KES rate applies'}
+          {rate !== null ? (
+            <span className="whitespace-nowrap">$1 = {formatKes(rate, 2)} KES</span>
+          ) : loading ? (
+            'the live KES rate is loading'
+          ) : (
+            'the current USD to KES rate applies'
+          )}
           .
         </p>
 
