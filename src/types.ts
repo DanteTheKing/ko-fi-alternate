@@ -21,6 +21,9 @@ export interface SupporterEntry {
   sortOrder: number;
   ownerUid?: string;
   isCloudBacked?: boolean;
+  pinned?: boolean;
+  repliedViaDm?: boolean;
+  creatorReply?: string;
 }
 
 export type SupporterFilter = 'all' | 'notes' | 'amounts';

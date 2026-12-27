@@ -7,8 +7,6 @@ interface WelcomeNoteModalProps {
   kesRate: UsdKesRateState;
 }
 
-const QUICK_USD_AMOUNTS = [5, 10, 25];
-
 export function WelcomeNoteModal({ open, onClose, kesRate }: WelcomeNoteModalProps) {
   useEffect(() => {
     if (!open) return;
@@ -37,55 +35,29 @@ export function WelcomeNoteModal({ open, onClose, kesRate }: WelcomeNoteModalPro
       >
         <h2
           id="welcome-note-title"
-          className="font-display text-[19px] font-extrabold tracking-tight text-ink mb-2.5"
+          className="font-display text-[19px] font-extrabold tracking-tight text-ink mb-3"
         >
           A quick note
         </h2>
 
-        <p className="text-[14.5px] leading-[1.65] text-ink/85 mb-3.5">
+        <p className="text-[14.5px] leading-[1.65] text-ink/85 mb-3">
           This is my own private page I made. PayPal has very high commission rates and takes a lot out of me, so I prefer this as a recommended donation site instead.
         </p>
 
-        <div className="mb-5 p-3.5 rounded-[12px] bg-accent-soft/75 border border-accent-border/80 space-y-2">
-          <p className="text-[13.5px] leading-[1.55] text-ink">
-            You will see <span className="font-bold">KES</span> when you visit checkout, which is my country’s conversion rate, so keep in mind that{' '}
-            {rate !== null ? (
-              <span className="font-bold text-accent tabular-nums">
-                $1 ≈ {formatKes(rate, 2)} KES
-              </span>
-            ) : loading ? (
-              <span className="font-semibold text-muted">loading live KES rate…</span>
-            ) : (
-              <span className="font-semibold text-accent">
-                the live USD → KES rate applies
-              </span>
-            )}
-            .
-          </p>
-
-          {rate !== null && (
-            <p className="text-[12px] text-muted tabular-nums flex flex-wrap gap-x-2 gap-y-0.5">
-              {QUICK_USD_AMOUNTS.map((usd, idx) => (
-                <span key={usd} className="inline-flex items-center gap-2">
-                  <span>
-                    ${usd} ≈ KSh {formatKes(usd * rate, 0)}
-                  </span>
-                  {idx < QUICK_USD_AMOUNTS.length - 1 && (
-                    <span className="text-line-strong" aria-hidden="true">
-                      ·
-                    </span>
-                  )}
-                </span>
-              ))}
-            </p>
-          )}
-        </div>
+        <p className="text-[14.5px] leading-[1.65] text-ink/85 mb-6 tabular-nums">
+          You will see KES when you visit, which is my country’s conversion rate, so keep in mind that{' '}
+          {rate !== null
+            ? `$1 = ${formatKes(rate, 2)} KES`
+            : loading
+              ? 'the live KES rate is loading'
+              : 'the current USD to KES rate applies'}
+          .
+        </p>
 
         <button
           type="button"
           onClick={onClose}
-          autoFocus
-          className="w-full min-h-[44px] h-11 px-6 rounded-full bg-accent hover:bg-accent-hover active:scale-[0.99] text-white font-display font-bold text-[15px] transition-all shadow-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
+          className="w-full min-h-[44px] h-11 px-6 rounded-full bg-accent hover:bg-accent-hover active:scale-[0.99] text-white font-display font-bold text-[15px] transition-all shadow-sm cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
         >
           Okay
         </button>

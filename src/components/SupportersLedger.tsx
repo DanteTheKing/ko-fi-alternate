@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, Coffee, Search, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, Coffee, MessageCircle, Pin, Search, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { formatMoney } from '../lib/constants';
 import type { SupporterEntry, SupporterFilter } from '../types';
@@ -252,6 +252,12 @@ export function SupportersLedger({
                       </div>
 
                       <div className="min-w-0">
+                        {entry.pinned && (
+                          <p className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-soft mb-0.5">
+                            <Pin className="w-3 h-3" aria-hidden="true" />
+                            Pinned
+                          </p>
+                        )}
                         <p className="text-[14.5px] leading-snug text-ink break-words">
                           <span className="font-bold">{displayName}</span>{' '}
                           <span className="text-muted">bought a coffee</span>
@@ -262,6 +268,20 @@ export function SupportersLedger({
                           <div className="mt-2 px-3.5 py-2.5 rounded-[10px] bg-accent-soft/75 border border-accent-border/70 text-[14px] leading-relaxed text-ink break-words">
                             {entry.note.trim()}
                           </div>
+                        )}
+
+                        {entry.creatorReply && (
+                          <p className="mt-2 pl-3 border-l-2 border-line-strong text-[13px] leading-relaxed text-muted break-words">
+                            <span className="font-semibold text-ink/80">Daniel replied:</span>{' '}
+                            {entry.creatorReply}
+                          </p>
+                        )}
+
+                        {entry.repliedViaDm && (
+                          <p className="mt-1.5 inline-flex items-center gap-1 text-[11.5px] text-muted-soft">
+                            <MessageCircle className="w-3 h-3" aria-hidden="true" />
+                            Replied with a direct message
+                          </p>
                         )}
                       </div>
                     </div>
@@ -343,7 +363,11 @@ export function SupportersLedger({
                         ? `Combined total for ${unlistedCount} unlisted ${unlistedCount === 1 ? 'tip' : 'tips'}`
                         : 'Additional confirmed tips'}
                   </p>
-                  <p className="text-xs text-muted-soft">Reconciles with goal progress</p>
+                  <p className="text-xs text-muted-soft">
+                    {earlierCount > 0 && unlistedCount > 0
+                      ? 'Includes unlisted amounts to reconcile with goal'
+                      : 'Reconciles with goal progress'}
+                  </p>
                 </div>
               </div>
               <span className="text-[15px] font-bold text-ink tabular-nums shrink-0">
