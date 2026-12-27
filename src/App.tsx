@@ -34,7 +34,6 @@ function TipJarPage() {
   const [authReady, setAuthReady] = useState(false);
 
   const [ownerOpen, setOwnerOpen] = useState(false);
-  const [autoAuthNonce, setAutoAuthNonce] = useState(0);
   const [paystackNoticeOpen, setPaystackNoticeOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
@@ -55,7 +54,6 @@ function TipJarPage() {
 
   const openOwnerShortcut = useCallback(() => {
     setOwnerOpen(true);
-    setAutoAuthNonce((count) => count + 1);
   }, []);
 
   const closeOwnerDrawer = useCallback(() => {
@@ -448,7 +446,6 @@ function TipJarPage() {
         onClose={closeOwnerDrawer}
         user={user}
         authReady={authReady}
-        autoAuthNonce={autoAuthNonce}
         profile={profile}
         hasCloudProfile={hasCloudProfile}
         supporters={supporters}

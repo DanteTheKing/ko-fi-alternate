@@ -1,6 +1,6 @@
 import type { User } from 'firebase/auth';
 import { LogOut, Pencil, Plus, Trash2, X } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   formatMoney,
   MAX_BIO,
@@ -28,7 +28,6 @@ interface OwnerStudioDrawerProps {
   onClose: () => void;
   user: User | null;
   authReady: boolean;
-  autoAuthNonce: number;
   profile: CreatorProfileData;
   hasCloudProfile: boolean;
   supporters: SupporterEntry[];
@@ -45,7 +44,6 @@ export function OwnerStudioDrawer({
   onClose,
   user,
   authReady,
-  autoAuthNonce,
   profile,
   hasCloudProfile,
   supporters,
@@ -56,9 +54,7 @@ export function OwnerStudioDrawer({
 }: OwnerStudioDrawerProps) {
   const [tab, setTab] = useState<StudioTab>('supporters');
   const [busy, setBusy] = useState(false);
-  const [authAttempted, setAuthAttempted] = useState(false);
   const [inlineError, setInlineError] = useState('');
-  const lastHandledNonce = useRef(0);
 
   // Supporter form state
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -80,20 +76,30 @@ export function OwnerStudioDrawer({
   const [earlierCount, setEarlierCount] = useState(String(profile.earlierSupportersCount));
   const [earlierTotal, setEarlierTotal] = useState(String(profile.earlierSupportersTotal));
 
-  const triggerAutoSignIn = useCallback(async () => {
+  const handleOwnerVerify = useCallback(async () => {
     setInlineError('');
     setBusy(true);
-    setAuthAttempted(true);
     try {
       await signInWithGoogle();
     } catch (error) {
-      const msg = error instanceof Error ? error.message : 'Unable to sign in right now.';
-      if (msg.includes('popup-blocked')) {
-        setInlineError('Your browser blocked the automatic sign-in window. Use the retry link below to finish signing in.');
-      } else if (msg.includes('popup-closed-by-user')) {
-        setInlineError('Sign-in was closed before finishing.');
+      const code =
+        typeof error === 'object' && error !== null && 'code' in error
+          ? String((error as { code?: unknown }).code)
+          : '';
+      if (code === 'auth/popup-blocked') {
+        setInlineError('Your browser blocked the verification window. Please allow popups for this site and click again.');
+      } else if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        setInlineError('Verification window was closed before completing.');
+      } else if (code === 'auth/unauthorized-domain') {
+        setInlineError('This preview domain is not yet authorized in Firebase Authentication settings.');
+      } else if (code === 'auth/operation-not-allowed') {
+        setInlineError('Google sign-in provider is disabled in your Firebase project settings.');
       } else {
-        setInlineError('Could not complete automatic sign-in. Please retry.');
+        setInlineError(
+          code
+            ? `Could not verify owner (${code}). Try opening the app in its own browser tab.`
+            : 'Could not verify owner right now. Try opening the app in its own browser tab.'
+        );
       }
     } finally {
       setBusy(false);
@@ -122,13 +128,6 @@ export function OwnerStudioDrawer({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [open, onClose]);
 
-  useEffect(() => {
-    if (!open || !authReady || user) return;
-    if (autoAuthNonce === 0 || autoAuthNonce === lastHandledNonce.current) return;
-    lastHandledNonce.current = autoAuthNonce;
-    void triggerAutoSignIn();
-  }, [open, authReady, user, autoAuthNonce, triggerAutoSignIn]);
-
   if (!open) return null;
 
   const isVerifiedOwner =
@@ -155,7 +154,6 @@ export function OwnerStudioDrawer({
     try {
       await signOutOwner();
       resetSupporterForm();
-      setAuthAttempted(false);
       onNotify('Signed out.');
     } catch {
       onNotify('Could not sign out right now.', 'error');
@@ -337,31 +335,31 @@ export function OwnerStudioDrawer({
           {!authReady ? (
             <p className="text-sm text-muted py-10 text-center">Checking session…</p>
           ) : !user ? (
-            <div className="py-14 max-w-sm mx-auto text-center space-y-4">
+            <div className="py-12 max-w-sm mx-auto text-center space-y-4">
               <h3 className="font-display text-lg font-bold text-ink">
-                {busy ? 'Signing you in…' : 'Owner verification'}
+                {busy ? 'Opening verification…' : 'One-time owner check'}
               </h3>
               <p className="text-sm leading-relaxed text-muted">
-                {busy
-                  ? 'Completing automatic sign-in for your creator account.'
-                  : 'Cloud edits stay locked to the verified owner account so visitors cannot change your Paystack link or supporter totals.'}
+                Because this page is public, cloud edits stay locked until this browser confirms your owner account once. After that, you stay signed in automatically whenever you return.
               </p>
               {inlineError && (
                 <p className="text-sm text-[#9B2C2C] bg-[#FDF2F2] border border-[#F5C2C2] px-4 py-2.5 rounded-[10px]">
                   {inlineError}
                 </p>
               )}
-              {!busy && (
-                <div className="pt-2">
-                  <button
-                    type="button"
-                    onClick={() => void triggerAutoSignIn()}
-                    className="text-sm font-semibold text-accent hover:text-accent-hover underline underline-offset-4 cursor-pointer"
-                  >
-                    {authAttempted ? 'Retry sign-in' : 'Continue sign-in'}
-                  </button>
-                </div>
-              )}
+              <div className="pt-2">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void handleOwnerVerify()}
+                  className="px-6 py-2.5 text-sm font-semibold bg-accent text-white rounded-full hover:bg-accent-hover transition-colors disabled:opacity-60 cursor-pointer"
+                >
+                  {busy ? 'Waiting for browser…' : 'Confirm owner account'}
+                </button>
+              </div>
+              <p className="text-[11px] text-muted-soft leading-relaxed">
+                Tip: If you are viewing inside an embedded preview frame, open the app directly in its own tab if your browser blocks the popup.
+              </p>
             </div>
           ) : !isVerifiedOwner ? (
             <div className="py-12 max-w-sm mx-auto text-center">
